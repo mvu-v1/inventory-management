@@ -5,6 +5,47 @@
       <p>{{ t('orders.description') }}</p>
     </div>
 
+    <div v-if="restockingOrders.length > 0" class="card">
+      <div class="card-header">
+        <h3 class="card-title">Submitted Restocking Orders</h3>
+        <span class="badge info">{{ restockingOrders.length }}</span>
+      </div>
+      <div class="table-container">
+        <table class="restocking-orders-table">
+          <thead>
+            <tr>
+              <th>Order Number</th>
+              <th>Date Placed</th>
+              <th>Items</th>
+              <th>Total Value</th>
+              <th>Expected Delivery</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="ro in restockingOrders" :key="ro.order_number">
+              <td><strong>{{ ro.order_number }}</strong></td>
+              <td>{{ formatDate(ro.order_date) }}</td>
+              <td>
+                <details class="items-details">
+                  <summary class="items-summary">{{ ro.items.length }} items</summary>
+                  <div class="items-dropdown">
+                    <div v-for="item in ro.items" :key="item.item_sku" class="item-entry">
+                      <span class="item-name">{{ item.item_name }}</span>
+                      <span class="item-meta">Qty: {{ item.quantity }}</span>
+                    </div>
+                  </div>
+                </details>
+              </td>
+              <td><strong>${{ ro.total_value.toLocaleString() }}</strong></td>
+              <td>{{ formatDate(ro.expected_delivery) }}</td>
+              <td><span class="badge info">Submitted</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
@@ -95,6 +136,7 @@ export default {
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
+    const restockingOrders = ref([])
 
     // Use shared filters
     const {
@@ -153,13 +195,25 @@ export default {
       })
     }
 
-    onMounted(loadOrders)
+    const loadRestockingOrders = async () => {
+      try {
+        restockingOrders.value = await api.getRestockingOrders()
+      } catch {
+        // silently ignore — section simply won't show
+      }
+    }
+
+    onMounted(() => {
+      loadOrders()
+      loadRestockingOrders()
+    })
 
     return {
       t,
       loading,
       error,
       orders,
+      restockingOrders,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
@@ -172,6 +226,11 @@ export default {
 </script>
 
 <style scoped>
+.restocking-orders-table {
+  table-layout: auto;
+  width: 100%;
+}
+
 /* Fixed table layout to prevent column shifting */
 .orders-table {
   table-layout: fixed;
